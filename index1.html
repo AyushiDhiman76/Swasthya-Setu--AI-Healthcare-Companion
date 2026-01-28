@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SwasthyaSetu - AI Healthcare Companion</title>
+    <!-- Tailwind CSS CDN for modern, responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS for transitions and font */
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.5s ease;
+        }
+        
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* Spinner animation for the AI loading state */
+        
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+        /* Style the scrollbar for the modal content */
+        
+        .modal-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .modal-content::-webkit-scrollbar-thumb {
+            background-color: rgba(107, 114, 128, 0.5);
+            /* gray-500 semi-transparent */
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-gray-100 dark:bg-gray-900 transition-colors duration-500">
+
+    <div id="app" class="flex flex-col items-center justify-center p-6 sm:p-8 min-h-screen">
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6 sm:p-10 w-full max-w-lg transition-all duration-300 ease-in-out text-gray-800 dark:text-gray-200">
+
+            <!-- Header Icons -->
+            <div class="absolute top-4 right-4 flex space-x-2">
+                <button id="profileBtn" class="p-2 rounded-full bg-blue-100 dark:bg-blue-700 text-blue-800 dark:text-blue-200 shadow-md transition-colors duration-200" title="User Profile / Login">
+                    <!-- User Icon -->
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" class="h-6 w-6"><path fill="currentColor" d="M224 256A128 128 0 1 0 224 0a128 128 0 1 0 0 256zm-45.7 64C81.9 320 0 401.9 0 503.4c0 1.2.2 2.4.6 3.6l.2 .5c2.2 6.8 9.3 11.2 17.2 11.2H428.1c7.9 0 15-4.4 17.2-11.2l.2-.5c.4-1.2 .6-2.4 .6-3.6C448 401.9 366.1 320 269.7 320H178.3z"/></svg>
+                </button>
+                <button id="darkModeToggle" class="p-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 shadow-md transition-colors duration-200" title="Toggle Dark Mode">
+                    🌙
+                </button>
+            </div>
+
+            <!-- Page Content will be rendered here by JS -->
+            <div id="content"></div>
+        </div>
+    </div>
+
+    <!-- Emergency Call Modal -->
+    <div id="emergencyModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 hidden animate-fadeIn">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-sm w-full text-center shadow-xl transform scale-100 transition-transform duration-300">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" class="text-red-600 mx-auto w-16 h-16 mb-4 animate-pulse">
+                <path fill="currentColor" d="M224 256c70.7 0 128-57.3 128-128S294.7 0 224 0S96 57.3 96 128s57.3 128 128 128zm-64 80c-44.2 0-80 35.8-80 80v48c0 17.7 14.3 32 32 32h256c17.7 0 32-14.3 32-32v-48c0-44.2-35.8-80-80-80h-96zM576 48h-80V0c0-13.3-10.7-24-24-24s-24 10.7-24 24V48H448c-13.3 0-24 10.7-24 24V96h176V72c0-13.3-10.7-24-24-24z"/></svg>
+            </svg>
+            <h3 class="text-3xl font-extrabold text-red-700 dark:text-red-400 mb-2">Ambulance on its way!</h3>
+            <p id="emergencyPatientData" class="text-gray-600 dark:text-gray-400 mb-6 font-semibold">
+                Calling **102** now... Sending patient data.
+            </p>
+            <button onclick="document.getElementById('emergencyModal').classList.add('hidden')" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-6 py-3 rounded-xl w-full">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Disclaimer Modal -->
+    <div id="disclaimerModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 hidden animate-fadeIn">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-8 max-w-lg w-full text-center shadow-xl transform scale-100 transition-transform duration-300">
+            <h3 class="text-2xl font-extrabold text-red-700 dark:text-red-400 mb-4">Medical Disclaimer</h3>
+            <p class="text-left text-gray-700 dark:text-gray-300 mb-6">
+                This **AI Symptom Checker** provides preliminary information only and is **NOT a substitute for professional medical advice, diagnosis, or treatment.** Always seek the advice of a qualified healthcare provider with any questions you may have regarding
+                a medical condition. Do not delay seeking medical advice because of information obtained through this tool.
+            </p>
+            <button onclick="document.getElementById('disclaimerModal').classList.add('hidden')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl w-full">
+                I Understand
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+                    const contentDiv = document.getElementById('content');
+                    const darkModeToggle = document.getElementById('darkModeToggle');
+                    const profileBtn = document.getElementById('profileBtn');
+                    let currentPage = 'home';
+                    let isDarkMode = false;
+                    let patientProfile = null; // Stores loaded patient data
+                    let selectedDoctor = null;
+
+                    // --- USER PROVIDED API KEY ---
+                    const API_KEY = 'AIzaSyBVNWS6gK4sLR6S22Bs-Kw6jgROWqHKD5k';
+                    const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+
+                    // --- 1. ICON SVGs ---
+                    const iconSvgs = {
+                        syringe: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="h-6 w-6"><path fill="currentColor" d="M112 320c0 106 86 192 192 192s192-86 192-192c0-59.5-27-111.4-68.8-146.9l-7.7-6.7c-4-3.5-9.3-5.4-14.8-5.4h-1.6c-13.8 0-24.9 11.2-24.9 24.9v.1c0 23.3-19 42.3-42.3 42.3-15 0-28.2-7.8-35.8-19.6-1.5-2.4-3.7-4.4-6.3-5.8-23.7-12.8-51.9-19.5-81.6-19.5C112 176 0 288 0 422.4v19.6c0 15.4 12.6 28 28 28h18c15.4 0 28-12.6 28-28v-19.6c0-11.4-4.2-22.1-12-30.2L112 320zM368 40a48 48 0 1 0 0 96 48 48 0 1 0 0-96zM112 112a48 48 0 1 0 0 96 48 48 0 1 0 0-96z"/></svg>',
+                        hospital: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" class="h-5 w-5"><path fill="currentColor" d="M480 32C462.3 32 448 46.3 448 64V96H304c-26.5 0-48 21.5-48 48s21.5 48 48 48h48v48H208V160c0-17.7-14.3-32-32-32s-32 14.3-32 32v64H32c-17.7 0-32 14.3-32 32v96c0 17.7 14.3 32 32 32h64v64c0 17.7 14.3 32 32 32h64c17.7 0 32-14.3 32-32v-64h128v64c0 17.7 14.3 32 32 32h64c17.7 0 32-14.3 32-32V64c0-17.7-14.3-32-32-32z"/></svg>',
+                        money: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="h-6 w-6"><path fill="currentColor" d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336h24v40c0 13.3 10.7 24 24 24s24-10.7 24-24V336h24c13.3 0 24-10.7 24-24s-10.7-24-24-24H288V256h24c13.3 0 24-10.7 24-24s-10.7-24-24-24H288V160c0-13.3-10.7-24-24-24s-24 10.7-24 24v40H216c-13.3 0-24 10.7-24 24s10.7 24 24 24h24v16H216c-13.3 0-24 10.7-24 24s10.7 24 24 24z"/></svg>',
+                        tele: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" class="h-6 w-6"><path fill="currentColor" d="M592 0H48c-26.5 0-48 21.5-48 48v320c0 26.5 21.5 48 48 48h192l64 64h64l64-64h192c26.5 0 48-21.5 48-48V48c0-26.5-21.5-48-48-48z"/></svg>',
+                        gov: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" class="h-6 w-6"><path fill="currentColor" d="M336 64c0-17.7-14.3-32-32-32s-32 14.3-32 32V256H56c-21.4 0-32.1 25.8-17 41l166.4 166.4c11.9 11.9 31.1 11.9 43 0L393.5 297c15.1-15.1 4.4-41-17-41H336V64z"/></svg>',
+                        back: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" class="h-6 w-6"><path fill="currentColor" d="M9.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.2 288H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H109.2l105.7-105.7c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg>',
+                        pharmacy: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" class="h-6 w-6"><path fill="currentColor" d="M576 240c0 11.5-3.1 22.2-8.5 31.8l-156.4 281.5c-4.9 8.8-14.6 13.7-24.6 13.7c-10.1 0-19.7-4.9-24.6-13.7L254.8 306.9l-112.5 178.6c-4.9 8.8-14.6 13.7-24.6 13.7c-10.1 0-19.7-4.9-24.6-13.7L5.5 271.8C2.1 265.2 0 257.7 0 250.6V32c0-17.7 14.3-32 32-32H544c17.7 0 32 14.3 32 32V240zM472 256c0-13.3-10.7-24-24-24H336V128c0-13.3-10.7-24-24-24H280c-13.3 0-24 10.7-24 24v104H152c-13.3 0-24 10.7-24 24s10.7 24 24 24h104V384c0 13.3 10.7 24 24 24h32c13.3 0 24-10.7 24-24V280h104c13.3 0 24-10.7 24-24z"/></svg>',
+                    };
+
+                    // --- 2. CORE UTILITIES & STATE ---
+
+                    function toggleDarkMode() {
+                        isDarkMode = !isDarkMode;
+                        document.body.classList.toggle('dark:bg-gray-900', isDarkMode);
+                        document.body.classList.toggle('bg-gray-100', !isDarkMode);
+                        document.body.classList.toggle('dark', isDarkMode);
+                        darkModeToggle.innerHTML = isDarkMode ? '🌞' : '🌙';
+                    }
+
+                    window.navigate = function(page) {
+                        currentPage = page;
+                        renderPage();
+                    }
+
+                    window.handleEmergencyCall = function() {
+                        const modal = document.getElementById('emergencyModal');
+                        const patientDataEl = document.getElementById('emergencyPatientData');
+
+                        let dataHtml = '';
+                        if (patientProfile) {
+                            dataHtml = `<div class="mt-4 p-4 text-left bg-red-100 dark:bg-red-800 rounded-lg shadow-inner">
+                        <p class="font-bold text-red-900 dark:text-red-300">Patient: ${patientProfile.name} (<span class="text-red-600 dark:text-red-400">${patientProfile.bloodGroup || 'Unknown BG'}</span>)</p>
+                        <p class="text-sm text-red-800 dark:text-red-400">Contact: ${patientProfile.phone}</p>
+                        <p class="text-sm text-red-800 dark:text-red-400">Allergies: ${patientProfile.allergies || 'None'}</p>
+                    </div>`;
+                        } else {
+                            dataHtml = `<p class="mt-4 text-gray-600 dark:text-gray-400">Profile data not loaded. Please log in first to enable automatic data sharing.</p>`;
+                        }
+
+                        patientDataEl.innerHTML = `Sending vital information to the emergency services...${dataHtml}`;
+                        modal.classList.remove('hidden');
+
+                        setTimeout(() => {
+                            window.location.href = `tel:102`;
+                        }, 3000);
+                    }
+
+                    window.openMapDirections = function(address) {
+                        const encodedAddress = encodeURIComponent(address + ", Dehradun, Uttarakhand");
+                        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodedAddress}`;
+                        window.open(mapUrl, '_blank');
+                    }
+
+                    window.generateRandomAppointmentTime = function() {
+                        const now = new Date();
+                        const hoursToAdd = Math.floor(Math.random() * 4) + 1; // 1 to 4 hours from now
+                        const minutesToAdd = Math.floor(Math.random() * 60);
+
+                        const appointmentTime = new Date(now.getTime() + hoursToAdd * 3600000 + minutesToAdd * 60000);
+
+                        const timeOptions = {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        };
+                        const dateOptions = {
+                            month: 'short',
+                            day: 'numeric'
+                        };
+
+                        const timeStr = appointmentTime.toLocaleTimeString('en-IN', timeOptions);
+                        const dateStr = appointmentTime.toLocaleDateString('en-IN', dateOptions);
+
+                        return `${dateStr} at ${timeStr}`;
+                    }
+
+                    window.handleBooking = function(hospitalName) {
+                        const time = generateRandomAppointmentTime();
+                        // Removed the previous alert() and now uses the new function
+                        alert(`✅ Success! Appointment booked at ${hospitalName} for ${time}. You will receive a confirmation call shortly.`);
+                    }
+
+                    // --- 3. PAGE TEMPLATES ---
+
+                    function getHomePage() {
+                        const healthTips = [
+                            "Drink at least 3 liters of water daily.",
+                            "Aim for 30 minutes of moderate exercise.",
+                            "Get at least 7-8 hours of sleep per night.",
+                            "Eat a balanced diet rich in fruits and vegetables.",
+                            "Practice mindfulness or meditation for 10 minutes."
+                        ];
+                        const randomTip = healthTips[Math.floor(Math.random() * healthTips.length)];
+
+                        return `
+                    <div class="text-center space-y-8 animate-fadeIn">
+                        <h1 class="text-5xl font-extrabold text-blue-800 dark:text-blue-400 tracking-tight">SwasthyaSetu</h1>
+                        <p class="text-gray-600 dark:text-gray-400 text-lg sm:text-xl leading-relaxed">
+                            Your AI-powered healthcare companion.
+                        </p>
+
+                        <button id="emergencyBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-full w-full transform transition-transform duration-200 hover:scale-105 shadow-lg flex items-center justify-center space-x-3 mb-6">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" class="w-8 h-8"><path fill="currentColor" d="M224 256c70.7 0 128-57.3 128-128S294.7 0 224 0S96 57.3 96 128s57.3 128 128 128zm-64 80c-44.2 0-80 35.8-80 80v48c0 17.7 14.3 32 32 32h256c17.7 0 32-14.3 32-32v-48c0-44.2-35.8-80-80-80h-96zM576 48h-80V0c0-13.3-10.7-24-24-24s-24 10.7-24 24V48H448c-13.3 0-24 10.7-24 24V96h176V72c0-13.3-10.7-24-24-24z"/></svg>
+                            <span>Emergency Ambulance (102)</span>
+                        </button>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <button id="navSymptom" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 px-4 rounded-2xl w-full flex items-center justify-center space-x-2 transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                                ${iconSvgs.syringe}
+                                <span>Symptom Check</span>
+                            </button>
+                            <button id="navHospitals" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-4 px-4 rounded-2xl w-full flex items-center justify-center space-x-2 transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                                ${iconSvgs.hospital}
+                                <span>Find Hospitals</span>
+                            </button>
+                            <button id="navCost" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-4 px-4 rounded-2xl w-full flex items-center justify-center space-x-2 transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                                ${iconSvgs.money}
+                                <span>Cost Estimator</span>
+                            </button>
+                            <button id="navTelemed" class="bg-pink-500 hover:bg-pink-600 text-white font-semibold py-4 px-4 rounded-2xl w-full flex items-center justify-center space-x-2 transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                                ${iconSvgs.tele}
+                                <span>Online Consultation</span>
+                            </button>
+                        </div>
+                        
+                        <button id="navGov" class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-2xl w-full flex items-center justify-center space-x-2 transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                            ${iconSvgs.gov}
+                            <span>Govt Schemes</span>
+                        </button>
+
+                        <div class="mt-8 p-4 bg-gray-100 dark:bg-gray-700 rounded-xl shadow-inner min-h-[4rem] flex flex-col justify-center">
+                            <p class="text-sm font-bold text-gray-700 dark:text-gray-300">Health Tip of the Day:</p>
+                            <p class="text-600 dark:text-gray-400 italic mt-1">${randomTip}</p>
+                        </div>
+                    </div>
+                `;
+                    }
+
+                    function getProfilePage() {
+                        const status = patientProfile ?
+                            `<p class="text-green-600 font-bold flex items-center justify-center space-x-2 text-xl"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-5 h-5 fill-current mr-2"><path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47.1 47.1L335 175c9.4-9.4-24.6-9.4 33.9 0s9.4 24.6 0 33.9z"/></svg> Welcome, ${patientProfile.name.split(' ')[0]}!</p>` :
+                            `<p class="text-blue-500 font-bold text-xl">One-Click Emergency Setup</p>`;
+
+                        const profileDetails = patientProfile ? `
+                    <div class="space-y-3 text-left p-4 bg-gray-50 dark:bg-gray-700 rounded-lg shadow-inner border border-blue-200 dark:border-blue-600">
+                        <h3 class="text-lg font-extrabold text-gray-900 dark:text-gray-100 mb-2">Emergency Vitals</h3>
+                        <p><span class="font-bold text-blue-600 dark:text-blue-300">Full Name:</span> ${patientProfile.name}</p>
+                        <p><span class="font-bold text-blue-600 dark:text-blue-300">Phone:</span> ${patientProfile.phone}</p>
+                        <p><span class="font-bold text-blue-600 dark:text-blue-300">Blood Group:</span> <span class="text-red-500 font-extrabold">${patientProfile.bloodGroup}</span></p>
+                        <p><span class="font-bold text-blue-600 dark:text-blue-300">Allergies:</span> ${patientProfile.allergies}</p>
+                        <p><span class="font-bold text-blue-600 dark:text-blue-300">Emergency Contact:</span> ${patientProfile.emergencyContact}</p>
+                    </div>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-4 italic">
+                        ✅ Your data is active and ready for the Emergency Ambulance call.
+                    </p>
+                    <button id="logoutBtn" class="bg-red-500 hover:bg-red-600 text-white font-semibold py-3 px-6 rounded-xl w-full mt-4 transition-transform duration-200 hover:scale-105 shadow-md">
+                        Logout / Clear Profile
+                    </button>
+                ` : `
+                    <p class="text-center text-gray-600 dark:text-gray-400 mb-6">
+                        Click the button below to **Simulate Login** and load your essential data for use with the **Emergency** button and other features.
+                    </p>
+                    <button id="loginBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl w-full mt-4 transition-transform duration-200 hover:scale-105 shadow-md">
+                        Simulate Login / Load Profile
+                    </button>
+                `;
+
+                        return `
+                    <div class="space-y-6 animate-fadeIn">
+                        <div class="flex items-center space-x-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">User Profile</h2>
+                        </div>
+                        <div class="text-center mb-6">
+                            ${status}
+                        </div>
+                        ${profileDetails}
+                    </div>
+                `;
+                    }
+
+                    function getSymptomCheckerPage() {
+                        return `
+                    <div class="max-w-lg w-full space-y-4 animate-fadeIn">
+                        <div class="flex items-center justify-between mb-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">AI Symptom Checker</h2>
+                            <button id="disclaimerBtn" class="text-xs text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 ml-2 py-1 px-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                                Disclaimer
+                            </button>
+                        </div>
+                        <textarea id="symptomInput" placeholder="Describe your symptoms (e.g., mild headache and fatigue, persistent fever and cough, severe chest pain)..." class="w-full border p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 dark:bg-gray-700 dark:text-white transition-colors duration-200" rows="4"></textarea>
+                        
+                        <p id="apiKeyWarning" class="text-sm text-center text-red-500 hidden">
+                            ⚠️ API key is missing or invalid. Please check the code's API_KEY variable.
+                        </p>
+
+                        <button id="analyzeBtn" class="bg-blue-600 hover:bg-blue-700 text-white w-full py-3 rounded-xl font-semibold transition-colors duration-200 flex items-center justify-center space-x-2" disabled>
+                            <span id="analyzeText">Analyze Symptoms</span>
+                            <div id="loadingSpinner" class="spinner hidden"></div>
+                        </button>
+
+                        <!-- Result Area -->
+                        <div id="resultArea" class="hidden"></div>
+                    </div>
+                `;
+                    }
+
+                    function getHospitalListPage() {
+                        // Expanded list of prominent hospitals in Dehradun
+                        const hospitals = [{
+                            name: "Max Super Speciality Hospital",
+                            rating: 4.3,
+                            specialty: "Cardiology / Neurology",
+                            cost: "₹9,000 - 18,000",
+                            address: "Mussoorie Diversion Road"
+                        }, {
+                            name: "Shri Mahant Indiresh Hospital",
+                            rating: 4.7,
+                            specialty: "Multi-Superspeciality",
+                            cost: "₹10,000 - 25,000",
+                            address: "Patel Nagar, Dehradun"
+                        }, {
+                            name: "Govt. Doon Medical College Hospital",
+                            rating: 4.0,
+                            specialty: "General Medicine / Trauma",
+                            cost: "₹2,000 - 5,000",
+                            address: "Race Course, Dehradun"
+                        }, {
+                            name: "Apollo Hospital (Simulated)",
+                            rating: 4.5,
+                            specialty: "Cardiology",
+                            cost: "₹10,000 - 15,000",
+                            address: "Rajpur Road, Dehradun"
+                        }, {
+                            name: "Synergy Institute of Medical Sciences",
+                            rating: 4.8,
+                            specialty: "Critical Care / Oncology",
+                            cost: "₹12,000 - 28,000",
+                            address: "Ballupur, Dehradun"
+                        }, {
+                            name: "Kanishk Surgical & Super Speciality",
+                            rating: 4.2,
+                            specialty: "Orthopedics / Neuro",
+                            cost: "₹8,500 - 16,000",
+                            address: "Near Railway Station"
+                        }, {
+                            name: "Doon Public Hospital",
+                            rating: 5.0,
+                            specialty: "General Surgery / Gynecology",
+                            cost: "₹7,000 - 15,000",
+                            address: "Mohkampur, Near IIP"
+                        }, {
+                            name: "C.M.I. Hospital",
+                            rating: 4.1,
+                            specialty: "General Medicine",
+                            cost: "₹5,000 - 10,000",
+                            address: "Haridwar Road"
+                        }, {
+                            name: "AIIMS Rishikesh",
+                            rating: 4.6,
+                            specialty: "All Specialties",
+                            cost: "₹1,000 - 4,000",
+                            address: "Rishikesh, Uttarakhand"
+                        }, {
+                            name: "Indira Gandhi Eye Hospital",
+                            rating: 4.4,
+                            specialty: "Ophthalmology",
+                            cost: "₹3,000 - 7,000",
+                            address: "Chakrata Road"
+                        }, ];
+
+                        return `
+                    <div class="space-y-4 animate-fadeIn">
+                        <div class="flex items-center space-x-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">Find Hospitals</h2>
+                        </div>
+                        <div class="space-y-4 max-h-96 overflow-y-auto modal-content pr-2">
+                            ${hospitals.map(h => `
+                                <div class="p-5 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-md bg-white dark:bg-gray-900 hover:shadow-xl transition-shadow duration-300">
+                                    <h3 class="text-xl font-bold text-gray-900 dark:text-gray-200">${h.name}</h3>
+                                    <p class="text-gray-600 dark:text-gray-400 mt-1">
+                                        <span class="font-semibold">${h.specialty}</span> | ⭐ ${h.rating}
+                                    </p>
+                                    <p class="text-sm text-gray-500 dark:text-gray-500 mt-1">📍 ${h.address}</p>
+                                    <p class="text-gray-500 dark:text-gray-400 mt-2 text-sm">Estimated Consultation: ${h.cost}</p>
+                                    <button onclick="handleBooking('${h.name}')" class="mt-4 bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3 rounded-full transition-transform duration-200 hover:scale-105 shadow-lg w-full">
+                                        Book Appointment (Demo)
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            function getCostEstimatorPage() {
+                return `
+                    <div class="space-y-6 animate-fadeIn">
+                        <div class="flex items-center space-x-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">Cost Estimator</h2>
+                        </div>
+                        <div class="p-6 bg-white dark:bg-gray-900 rounded-2xl shadow-md space-y-4">
+                            <div class="flex flex-col">
+                                <label for="treatment-select" class="text-gray-700 dark:text-gray-300 font-medium mb-2">Select Procedure</label>
+                                <select id="treatment-select" class="w-full border-2 border-gray-200 dark:border-gray-600 p-3 rounded-xl focus:outline-none focus:border-blue-500 dark:focus:border-blue-400 transition-colors duration-200 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+                                    <option value="0">Choose an option...</option>
+                                    <option value="500">OPD Consultation (~₹500)</option>
+                                    <option value="1500">Dental Filling (~₹1,500)</option>
+                                    <option value="5000">General Health Checkup (~₹5,000)</option>
+                                    <option value="30000">IPD Admission (Simple) (~₹30,000)</option>
+                                    <option value="120000">C-Section Delivery (~₹1,20,000)</option>
+                                    <option value="250000">Knee Replacement Surgery (Single) (~₹2,50,000)</option>
+                                    <option value="350000">Angioplasty with Stent (Single Vessel) (~₹3,50,000)</option>
+                                    <option value="500000">Complex Cardio Surgery (~₹5,00,000)</option>
+                                </select>
+                            </div>
+                            <label class="flex items-center space-x-3 text-gray-700 dark:text-gray-300 font-medium cursor-pointer">
+                                <input type="checkbox" id="insurance-check" class="form-checkbox h-5 w-5 text-blue-600 rounded" />
+                                <span>Apply Insurance (50% discount)</span>
+                            </label>
+                            <button id="calculateCostBtn" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-3 px-6 rounded-xl w-full transform transition-transform duration-200 hover:scale-105 shadow-md">
+                                Get Estimate
+                            </button>
+                        </div>
+                        <div id="costResult" class="hidden p-6 bg-yellow-50 dark:bg-yellow-950 border-4 border-yellow-400 rounded-2xl text-center shadow-inner"></div>
+                    </div>
+                `;
+            }
+
+            function getMedicalStoresPage() {
+                // Real pharmacies near Doon University / Bidholi area (based on search)
+                const medicalStores = [
+                    { name: "Doon Pharmacy", rating: 4.8, address: "Majhaun, Near Deheradun Township" },
+                    { name: "Deep Medicos", rating: 4.9, address: "Wing No. 3, Prem Nagar" },
+                    { name: "Bhavya Pharmacy", rating: 5.0, address: "Thakurpur Road, Prem Nagar" },
+                    { name: "Apollo Pharmacy", rating: 4.5, address: "Jakhan, Rajpur Road" },
+                    { name: "Sai Pharma", rating: 4.7, address: "Canal Road, Ballupur" },
+                ];
+
+                return `
+                    <div class="space-y-6 animate-fadeIn">
+                        <div class="flex items-center space-x-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">Medical Stores Near Campus</h2>
+                        </div>
+                        <div class="space-y-4 max-h-96 overflow-y-auto modal-content pr-2">
+                            ${medicalStores.map(store => `
+                                <div class="p-5 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-md bg-white dark:bg-gray-900 hover:shadow-xl transition-shadow duration-300">
+                                    <h3 class="text-xl font-bold text-gray-900 dark:text-gray-200">${store.name}</h3>
+                                    <p class="text-gray-600 dark:text-gray-400 mt-1">⭐ ${store.rating}</p>
+                                    <p class="text-sm text-gray-500 dark:text-gray-500 mt-1">📍 ${store.address}</p>
+                                    <button data-address="${store.address}" class="get-directions-btn mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-full transition-transform duration-200 hover:scale-105 shadow-lg w-full">
+                                        Get Directions
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            function getTelemedicinePage() {
+                const doctors = [
+                    { id: 'dr_meena', name: "Dr. Meena Sharma", specialty: "General Physician", status: "Available Now", fee: 499 },
+                    { id: 'dr_singh', name: "Dr. V.K. Singh", specialty: "Cardiologist", status: "Book Next Slot", fee: 999 },
+                    { id: 'dr_patel', name: "Dr. A. Patel", specialty: "Pediatrician", status: "Available Now", fee: 599 },
+                ];
+
+                return `
+                    <div id="telePage" class="space-y-6 animate-fadeIn">
+                        <div class="flex items-center space-x-4 mb-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">Online Consultation</h2>
+                        </div>
+
+                        <div id="doctorSelection">
+                            <p class="text-gray-600 dark:text-gray-400 text-lg mb-4 font-semibold">Select a Doctor:</p>
+                            <div class="space-y-3 max-h-64 overflow-y-auto modal-content pr-2">
+                                ${doctors.map(doc => `
+                                    <div data-id="${doc.id}" data-name="${doc.name}" data-specialty="${doc.specialty}" data-fee="${doc.fee}" class="doctor-card p-4 border border-gray-200 dark:border-gray-700 rounded-xl shadow-md flex justify-between items-center cursor-pointer hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors duration-150">
+                                        <div>
+                                            <h3 class="text-xl font-bold text-blue-700 dark:text-blue-400">${doc.name}</h3>
+                                            <p class="text-sm text-gray-500 dark:text-gray-400">${doc.specialty} • Fee: ₹${doc.fee}</p>
+                                        </div>
+                                        <div class="text-sm font-semibold p-1 px-3 rounded-full ${doc.status === 'Available Now' ? 'bg-green-200 text-green-800 dark:bg-green-700 dark:text-green-200' : 'bg-yellow-200 text-yellow-800 dark:bg-yellow-700 dark:text-yellow-200'}">
+                                            ${doc.status}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-4 italic text-center">Select a doctor above to proceed to the call preparation.</p>
+                        </div>
+
+                        <div id="preCallPanel" class="hidden space-y-6 p-6 bg-blue-50 dark:bg-gray-700 rounded-2xl border-2 border-blue-400">
+                            <h3 id="selectedDoctorHeader" class="text-2xl font-extrabold text-blue-700 dark:text-blue-400"></h3>
+                            <p class="text-lg font-semibold text-gray-700 dark:text-gray-300">Preparation Checklist:</p>
+                            <ul class="text-left space-y-2 text-gray-700 dark:text-gray-300">
+                                <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg> Ensure stable internet connection.</li>
+                                <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg> Have patient ID (or Aadhar) ready.</li>
+                                <li class="flex items-center"><svg class="w-5 h-5 text-green-500 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg> Note down your symptoms chronologically.</li>
+                            </ul>
+                            <button id="joinCallStartBtn" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-xl w-full transform transition-transform duration-200 hover:scale-105 shadow-lg">
+                                Join Virtual Call
+                            </button>
+                        </div>
+                        
+                        <div id="callSimulation" class="hidden">
+                            <div class="relative w-full h-64 sm:h-96 bg-gray-900 rounded-2xl overflow-hidden shadow-xl flex items-center justify-center">
+                                <img src="https://placehold.co/600x400/000000/FFFFFF/png?text=Dr.+Meena+Sharma+on+Call" alt="Doctor on a video call" class="object-cover w-full h-full opacity-60" />
+                                <div id="callStatusText" class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-40 text-white text-2xl font-bold">
+                                    Connecting...
+                                </div>
+                                <div id="callMetadata" class="hidden">
+                                    <div class="absolute top-4 left-4 p-2 bg-green-500 text-white rounded-full text-sm font-semibold flex items-center space-x-2"><span>Live</span></div>
+                                    <div id="docNameDisplay" class="absolute bottom-4 left-4 p-2 bg-gray-700 text-white rounded-lg text-sm"></div>
+                                    <div class="absolute bottom-4 right-4 p-2 bg-gray-700 text-white rounded-lg text-sm">You</div>
+                                </div>
+                            </div>
+                            <p class="text-gray-600 dark:text-gray-400 text-lg mt-4">
+                                This is a simulation. Consultation time: 15 minutes.
+                            </p>
+                            <button id="endCallBtn" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-6 rounded-xl w-full sm:w-auto mt-4 transition-transform duration-200 hover:scale-105 shadow-lg">
+                                End Consultation
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            function getGovSchemesPage() {
+                const schemes = [
+                    { title: "Ayushman Bharat - PMJAY", description: "Health coverage up to ₹5 lakhs per family per year.", link: "https://pmjay.gov.in/" },
+                    { title: "National Health Mission (NHM)", description: "Universal access to equitable, affordable, and quality healthcare.", link: "https://nhm.gov.in/" },
+                    { title: "Pradhan Mantri Surakshit Matritva Abhiyan", description: "Free antenatal checkups for pregnant women.", link: "https://pmsma.nhm.gov.in/" },
+                ];
+                
+                return `
+                    <div class="space-y-6 animate-fadeIn">
+                        <div class="flex items-center space-x-4">
+                            <button id="backHome" class="text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors duration-200">
+                                ${iconSvgs.back}
+                            </button>
+                            <h2 class="text-3xl font-bold text-center text-gray-800 dark:text-gray-200 flex-grow">Government Schemes</h2>
+                        </div>
+                        <div class="space-y-4">
+                            ${schemes.map(s => `
+                                <div class="p-6 bg-gray-100 dark:bg-gray-700 rounded-2xl shadow-inner transition-transform duration-200 hover:scale-[1.02]">
+                                    <h3 class="text-xl font-bold text-gray-800 dark:text-gray-200">${s.title}</h3>
+                                    <p class="text-gray-600 dark:text-gray-400 mt-2">${s.description}</p>
+                                    <a href="${s.link}" target="_blank" rel="noopener noreferrer" class="inline-block mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-xl transition-colors duration-200">
+                                        Check Eligibility
+                                    </a>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // --- 4. AI & INTERACTION LOGIC ---
+
+            function analyzeSymptoms(symptom) {
+                const resultArea = document.getElementById('resultArea');
+                const analyzeText = document.getElementById('analyzeText');
+                const analyzeBtn = document.getElementById('analyzeBtn');
+                const loadingSpinner = document.getElementById('loadingSpinner');
+
+                analyzeText.textContent = 'Analyzing...';
+                loadingSpinner.classList.remove('hidden');
+                analyzeBtn.disabled = true;
+                resultArea.classList.add('hidden');
+                resultArea.innerHTML = '';
+
+                const systemPrompt = `You are an AI symptom analysis assistant for a national healthcare app in India. Your purpose is to provide a preliminary severity assessment of the user's symptoms. Your response must be concise, empathetic, and only contain a single paragraph that begins with one of the following exact alerts: "🚨 Red Alert – Emergency!", "⚠ Yellow Alert – Doctor visit advised", or "✅ Green Alert – Mild symptom". Do not offer diagnoses or treatment plans. Focus on severity and next steps.`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: symptom }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                };
+
+                // Check for API Key 
+                if (API_KEY === 'YOUR_API_KEY_HERE' || API_KEY === '') {
+                    analyzeText.textContent = 'Analyze Symptoms';
+                    loadingSpinner.classList.add('hidden');
+                    analyzeBtn.disabled = false;
+                    document.getElementById('apiKeyWarning').classList.remove('hidden');
+                    displayResult("⚠ Yellow Alert – Doctor visit advised. AI service requires a valid API key. Consult a doctor.", 'yellow');
+                    return;
+                }
+
+                fetch(`${API_URL}?key=${API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(errorBody => {
+                             throw new Error(`API call failed: ${response.status} - ${JSON.stringify(errorBody)}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(resultData => {
+                    const text = resultData.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (text) {
+                        displayResult(text);
+                    } else {
+                        displayResult("⚠ Yellow Alert – Doctor visit advised. Analysis failed to return clear text. Consult a doctor.", 'yellow');
+                    }
+                })
+                .catch(error => {
+                    console.error("API Error:", error);
+                    displayResult("🚨 Red Alert – Emergency! Cannot reach the AI service due to a severe error. Call 102 immediately.", 'red');
+                })
+                .finally(() => {
+                    analyzeText.textContent = 'Analyze Symptoms';
+                    loadingSpinner.classList.add('hidden');
+                    analyzeBtn.disabled = false;
+                });
+            }
+            
+            function displayResult(text) {
+                const resultArea = document.getElementById('resultArea');
+                let colorClass, actionHtml = '';
+                
+                let severity = 'yellow';
+                if (text.includes("🚨 Red Alert")) {
+                    severity = 'red';
+                } else if (text.includes("✅ Green Alert")) {
+                    severity = 'green';
+                }
+
+                if (severity === 'red') {
+                    colorClass = "border-red-500 bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-300";
+                    actionHtml = `<button id="emergencyAction" class="mt-3 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl transition-colors duration-200 w-full">Call Emergency (102)</button>`;
+                } else if (severity === 'yellow') {
+                    colorClass = "border-yellow-400 bg-yellow-50 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300";
+                    actionHtml = `
+                        <div class="mt-3 space-y-2">
+                            <button id="findHospitalsAction" class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-xl transition-colors duration-200 w-full">Find Clinic / Hospital</button>
+                            <button id="findStoresAction" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl transition-colors duration-200 w-full">Find Nearest Medical Stores</button>
+                        </div>
+                    `;
+                } else { // green
+                    colorClass = "border-green-500 bg-green-50 dark:bg-green-950 text-green-800 dark:text-green-300";
+                    actionHtml = `<div class="mt-4 space-y-4 text-left">
+                                <div class="text-gray-700 dark:text-gray-300 p-4 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                                    <p class="font-bold mb-2">Self-Care/OTC Advice (Demo):</p>
+                                    <ul class="list-disc list-inside space-y-1 text-sm">
+                                        <li>Take Paracetamol for fever/pain.</li>
+                                        <li>Drink plenty of fluids.</li>
+                                        <li>Rest for 24-48 hours.</li>
+                                    </ul>
+                                </div>
+                                <button id="findStoresAction" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-full transition-transform duration-200 hover:scale-105 shadow-lg flex items-center justify-center space-x-2 w-full sm:w-auto mx-auto">
+                                    ${iconSvgs.pharmacy}
+                                    <span>Find Nearest Medical Stores</span>
+                                </button>
+                            </div>`;
+                }
+
+                resultArea.innerHTML = `
+                    <div class="p-4 rounded-xl border-2 ${colorClass}">
+                        <p class="font-semibold text-lg">${text}</p>
+                        ${actionHtml}
+                    </div>
+                `;
+                resultArea.classList.remove('hidden');
+
+                // Attach listeners for actions buttons generated after analysis
+                if (document.getElementById('emergencyAction')) {
+                    document.getElementById('emergencyAction').addEventListener('click', window.handleEmergencyCall);
+                }
+                if (document.getElementById('findHospitalsAction')) {
+                    document.getElementById('findHospitalsAction').addEventListener('click', () => window.navigate('hospitals'));
+                }
+                if (document.getElementById('findStoresAction')) {
+                    document.getElementById('findStoresAction').addEventListener('click', () => window.navigate('medical-stores'));
+                }
+            }
+
+            // --- 5. PAGE RENDERER AND EVENT ATTACHER ---
+
+            function renderPage() {
+                let htmlContent = '';
+                switch (currentPage) {
+                    case 'home':
+                        htmlContent = getHomePage();
+                        break;
+                    case 'profile':
+                        htmlContent = getProfilePage();
+                        break;
+                    case 'symptom-checker':
+                        htmlContent = getSymptomCheckerPage();
+                        break;
+                    case 'hospitals':
+                        htmlContent = getHospitalListPage();
+                        break;
+                    case 'cost-estimator':
+                        htmlContent = getCostEstimatorPage();
+                        break;
+                    case 'medical-stores':
+                        htmlContent = getMedicalStoresPage();
+                        break;
+                    case 'telemedicine':
+                        htmlContent = getTelemedicinePage();
+                        break;
+                    case 'gov-schemes':
+                        htmlContent = getGovSchemesPage();
+                        break;
+                    default:
+                        htmlContent = getHomePage();
+                }
+                
+                contentDiv.innerHTML = htmlContent;
+
+                // POST-RENDER: ATTACH ALL DYNAMIC EVENT LISTENERS HERE
+                
+                // 1. Global Buttons
+                const backButton = document.getElementById('backHome');
+                if (backButton) {
+                    backButton.addEventListener('click', () => window.navigate('home'));
+                }
+
+                // 2. Home Page Navigation
+                if (currentPage === 'home') {
+                    document.getElementById('emergencyBtn').addEventListener('click', window.handleEmergencyCall);
+                    document.getElementById('navSymptom').addEventListener('click', () => window.navigate('symptom-checker'));
+                    document.getElementById('navHospitals').addEventListener('click', () => window.navigate('hospitals'));
+                    document.getElementById('navCost').addEventListener('click', () => window.navigate('cost-estimator'));
+                    document.getElementById('navTelemed').addEventListener('click', () => window.navigate('telemedicine'));
+                    document.getElementById('navGov').addEventListener('click', () => window.navigate('gov-schemes'));
+                } 
+                
+                // 3. Profile Page Logic
+                else if (currentPage === 'profile') {
+                    if (document.getElementById('loginBtn')) {
+                        document.getElementById('loginBtn').addEventListener('click', () => {
+                            // Mock Patient Data
+                            patientProfile = {
+                                name: "Aarav Sharma",
+                                phone: "+91 98765 43210",
+                                bloodGroup: "O+",
+                                allergies: "Penicillin, Bee Stings",
+                                emergencyContact: "Priya Sharma (+91 99999 88888)"
+                            };
+                            window.navigate('profile'); // Re-render page with data
+                        });
+                    }
+                    if (document.getElementById('logoutBtn')) {
+                        document.getElementById('logoutBtn').addEventListener('click', () => {
+                            patientProfile = null;
+                            window.navigate('profile'); // Re-render page to clear data
+                        });
+                    }
+                }
+                
+                // 4. Symptom Checker Logic
+                else if (currentPage === 'symptom-checker') {
+                    const symptomInput = document.getElementById('symptomInput');
+                    const analyzeBtn = document.getElementById('analyzeBtn');
+
+                    // Attach disclaimer button listener
+                    document.getElementById('disclaimerBtn').addEventListener('click', () => {
+                         document.getElementById('disclaimerModal').classList.remove('hidden');
+                    });
+
+                    // Check API key status immediately when the page loads
+                    if (API_KEY === 'YOUR_API_KEY_HERE' || API_KEY === '') {
+                        document.getElementById('apiKeyWarning').classList.remove('hidden');
+                        symptomInput.disabled = true;
+                    } else {
+                         // Enable button only if text is present
+                        symptomInput.addEventListener('input', () => {
+                            analyzeBtn.disabled = symptomInput.value.trim() === '';
+                        });
+                        analyzeBtn.addEventListener('click', () => {
+                            analyzeSymptoms(symptomInput.value);
+                        });
+                        // Set initial state based on input content
+                        analyzeBtn.disabled = symptomInput.value.trim() === '';
+                    }
+                } 
+                
+                // 5. Cost Estimator Logic
+                else if (currentPage === 'cost-estimator') {
+                    document.getElementById('calculateCostBtn').addEventListener('click', () => {
+                        const select = document.getElementById('treatment-select');
+                        const insuranceCheck = document.getElementById('insurance-check');
+                        const costResult = document.getElementById('costResult');
+                        
+                        let baseCost = parseInt(select.value, 10);
+                        if (isNaN(baseCost) || baseCost === 0) {
+                            costResult.innerHTML = '<p class="text-red-600">Please select a treatment.</p>';
+                            costResult.classList.remove('hidden');
+                            return;
+                        }
+
+                        let finalCost = baseCost;
+                        const discount = insuranceCheck.checked ? 0.5 : 0;
+                        
+                        // Calculate breakdown values
+                        const grossCost = baseCost;
+                        const insuranceSaved = Math.floor(baseCost * discount);
+                        finalCost = grossCost - insuranceSaved;
+                        const taxes = Math.floor(finalCost * 0.05); // Mock 5% tax
+                        const netPayable = finalCost + taxes;
+
+                        const breakdownHtml = `
+                            <table class="w-full text-sm mt-3 border-collapse">
+                                <thead>
+                                    <tr class="font-bold text-yellow-900 dark:text-yellow-200 border-b border-yellow-300 dark:border-yellow-700">
+                                        <td class="p-1 text-left">Description</td>
+                                        <td class="p-1 text-right">Amount (₹)</td>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="text-yellow-800 dark:text-yellow-300">
+                                        <td class="p-1 text-left">Gross Cost</td>
+                                        <td class="p-1 text-right">${grossCost.toLocaleString('en-IN')}</td>
+                                    </tr>
+                                    <tr class="text-green-700 dark:text-green-300 font-semibold">
+                                        <td class="p-1 text-left">Insurance Discount (-50%)</td>
+                                        <td class="p-1 text-right">-${insuranceSaved.toLocaleString('en-IN')}</td>
+                                    </tr>
+                                    <tr class="text-yellow-800 dark:text-yellow-300">
+                                        <td class="p-1 text-left">Taxes/Service Charge (+5%)</td>
+                                        <td class="p-1 text-right">+${taxes.toLocaleString('en-IN')}</td>
+                                    </tr>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="font-extrabold text-2xl text-yellow-900 dark:text-yellow-100 border-t-2 border-yellow-500 dark:border-yellow-600">
+                                        <td class="p-2 text-left">Net Payable</td>
+                                        <td class="p-2 text-right">₹${netPayable.toLocaleString('en-IN')}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        `;
+
+                        costResult.innerHTML = breakdownHtml;
+                        costResult.classList.remove('hidden');
+                    });
+                } 
+                
+                // 6. Medical Stores Logic - Attach Map Click Handlers
+                else if (currentPage === 'medical-stores') {
+                    document.querySelectorAll('.get-directions-btn').forEach(button => {
+                        button.addEventListener('click', (e) => {
+                            const address = e.currentTarget.getAttribute('data-address');
+                            window.openMapDirections(address);
+                        });
+                    });
+                }
+                 // 7. Telemedicine Logic
+                else if (currentPage === 'telemedicine') {
+                    const doctorSelectionDiv = document.getElementById('doctorSelection');
+                    const preCallPanel = document.getElementById('preCallPanel');
+                    const callSimulation = document.getElementById('callSimulation');
+                    
+                    // Step 1: Select Doctor
+                    document.querySelectorAll('.doctor-card').forEach(card => {
+                        card.addEventListener('click', (e) => {
+                            // Find the actual card element, even if an inner element was clicked
+                            const cardElement = e.currentTarget;
+                            
+                            selectedDoctor = {
+                                name: cardElement.getAttribute('data-name'),
+                                specialty: cardElement.getAttribute('data-specialty'),
+                                fee: cardElement.getAttribute('data-fee')
+                            };
+
+                            // Update UI for selected doctor
+                            document.querySelectorAll('.doctor-card').forEach(c => c.classList.remove('border-4', 'border-blue-500', 'dark:border-blue-400'));
+                            cardElement.classList.add('border-4', 'border-blue-500', 'dark:border-blue-400');
+                            
+                            // Show Pre-Call Panel
+                            document.getElementById('selectedDoctorHeader').textContent = `Consultation with ${selectedDoctor.name}`;
+                            doctorSelectionDiv.classList.add('hidden');
+                            preCallPanel.classList.remove('hidden');
+                        });
+                    });
+
+                    // Step 2: Join Call Start
+                    document.getElementById('joinCallStartBtn').addEventListener('click', () => {
+                        preCallPanel.classList.add('hidden');
+                        callSimulation.classList.remove('hidden');
+                        
+                        const callStatusText = document.getElementById('callStatusText');
+                        const callMetadata = document.getElementById('callMetadata');
+                        const docNameDisplay = document.getElementById('docNameDisplay');
+
+                        callStatusText.textContent = 'Connecting... Please Wait.';
+
+                        setTimeout(() => {
+                            callStatusText.classList.add('hidden');
+                            callMetadata.classList.remove('hidden');
+                            docNameDisplay.textContent = `${selectedDoctor.name}, ${selectedDoctor.specialty}`;
+                        }, 3000); // Simulate connection time
+                    });
+                    
+                    // Step 3: End Call
+                    document.getElementById('endCallBtn').addEventListener('click', () => {
+                        alert('Demo: Consultation ended. Thank you.');
+                        selectedDoctor = null;
+                        window.navigate('home');
+                    });
+                }
+            }
+
+            // Global Event Listeners
+            darkModeToggle.addEventListener('click', toggleDarkMode);
+            profileBtn.addEventListener('click', () => window.navigate('profile'));
+            
+            // Initial render
+            renderPage();
+        });
+    </script>
+</body>
+
+</html>
